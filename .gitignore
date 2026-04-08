@@ -1,0 +1,45 @@
+# --- Python Internals ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# --- Environments ---
+.env
+.venv
+env/
+venv/
+ENV/
+conda-env/
+
+# --- Data & Heavy Files ---
+data/
+storage/
+notebooks/
+*.csv
+*.pt
+*.pth
+*.npy
+*.png
+*.pdf
+
+# --- Editor/OS ---
+.vscode/
+.DS_Store
+.ipynb_checkpoints/
