@@ -109,13 +109,22 @@ def get_midi_index(pitch_str:str, offset:int=0, shift:bool=True, check_range:boo
 
     return midi_pitch
 
-def plot_piano_roll(tensor: torch.Tensor):
+def plot_piano_roll(tensor: torch.Tensor, show_full_height:bool=True):
     """Plots the full tensor with average confidence in the title."""
     data = tensor.detach().cpu().numpy()
     
+    if data.ndim == 3:
+        num_channels = data.shape[0]
+        for instrument_idx in range(num_channels):
+            _plot_single_channel(data[instrument_idx], instrument_idx+1, show_full_height)
+    else:
+        _plot_single_channel(data, instrument_idx=0, show_full_height=show_full_height)
+
+
+def _plot_single_channel(data:np.ndarray, instrument_idx:int, show_full_height:bool):
     # Calculate average of all non-zero values
     non_zero_vals = data[data > 0]
-    avg_conf = non_zero_vals.mean() if non_zero_vals.size > 0 else 0.0
+    average_confidence = non_zero_vals.mean() if non_zero_vals.size > 0 else 0.0
     
     # Find active notes for zooming
     active_pitches = np.where(data.max(axis=1) > 0)[0]
@@ -126,12 +135,20 @@ def plot_piano_roll(tensor: torch.Tensor):
     plt.figure(figsize=(15, 5))
     plt.imshow(data, aspect='auto', origin='lower', cmap='magma', interpolation='nearest')
     
+    if show_full_height: # show the whole 88 notes
+        plt.ylim(0, 87)
+    else:    
+        plt.ylim(max(0, active_pitches.min() - 2), min(127, active_pitches.max() + 2))
+    
+
     # Visual formatting
-    plt.ylim(max(0, active_pitches.min() - 2), min(127, active_pitches.max() + 2))
     plt.colorbar(label='Confidence')
     plt.xlabel('Ticks')
     plt.ylabel('MIDI Pitch')
     
-    # Updated title
-    plt.title(f"average confidence = {avg_conf:.4f}")
+    # add average confidence to title
+    if instrument_idx:
+        plt.title(f"Instrument {instrument_idx} | Average confidence = {average_confidence:.4f}")
+    else:
+        plt.title(f"Average confidence = {average_confidence:.4f}")
     plt.show()
