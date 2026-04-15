@@ -2,6 +2,7 @@ import numpy as np
 import torch
 from lmx2pianoroll.types import Note
 
+
 def bake_piano_roll(pending_notes: list[Note], total_ticks:int, max_midi:int=88, show_confidence:bool=True) -> torch.Tensor:
     """Convert pending_notes from parse_lmx() into piano roll (np.ndarray)
     

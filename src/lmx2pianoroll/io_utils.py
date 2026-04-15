@@ -1,51 +1,15 @@
 import os
 import json
 import pandas as pd
-from lmx2pianoroll.utils import is_pitch, is_tuplet, is_voice, is_duration, is_modifier, is_structure, is_rest
-
-def process_log_probs(raw_log_probs_str:str) -> list[float]:
-    """Convert log probability values from string to a list. Also strips the [[double bracket]] into a [single bracket]."""
-    
-    raw_log_probs = json.loads(raw_log_probs_str.strip('"'))
-    log_probs = raw_log_probs[0] if isinstance(raw_log_probs[0], list) else raw_log_probs
-    
-    return log_probs
+import torch
+import torch.nn.functional as F
+from lmx2pianoroll.utils import clean_lmx
+from lmx2pianoroll.parser import parse_lmx
+from lmx2pianoroll.transform import bake_piano_roll
 
 
-def clean_lmx(lmx_str:str, log_probs_str:str) -> tuple[str, str]:
-    """Zip LMX tokens and log_probabilities and only keep the wanted token-confidence pair.
-    If the number of log probabilities are greater than the number of LMX tokens, drop the last log probability
-    """
-
-    lmx_tokens:list[str] = lmx_str.split()
-    log_probs_list:list[float] = process_log_probs(log_probs_str)
-
-    # drop the last log_probs (match lmx tokens and log_probs lengths)
-    if len(lmx_tokens) + 1 == len(log_probs_list):
-        log_probs_list = log_probs_list[:-1]
-    elif len(lmx_tokens) == len(log_probs_list):
-        pass
-    else:
-        raise ValueError(f"Unexpected lengths of lmx_tokens and log_probs. Expected log_probs to be +1 of lmx tokens. {len(lmx_tokens)} and {len(log_probs_list)}")
-    assert len(lmx_tokens) == len(log_probs_list), f"{len(lmx_tokens)} != {len(log_probs_list)}"
-
-    # append whitelist tokens-probs
-    clean_tokens = []
-    clean_probs = []
-
-    for token, prob in zip(lmx_tokens, log_probs_list):
-        #if in whitelist
-        if is_pitch(token) or is_tuplet(token) or is_voice(token) or is_duration(token) or is_modifier(token) or is_structure(token) or is_rest(token):
-            clean_tokens.append(token)
-            clean_probs.append(prob)
-            
-    assert len(clean_tokens) == len(clean_probs), f"len(clean_tokens) ({len(clean_tokens)}) != len(clean_probs) ({len(clean_probs)})"
-    
-    return " ".join(clean_tokens), str(clean_probs) # type: ignore
-
-
-def process_csv_file(input_csv: str, output_csv: str):
-    # confirm overwrite
+def clean_csv(input_csv: str, output_csv: str):
+    # confirm overwrite existing file
     if os.path.exists(output_csv):
         user_input = input(f"File {output_csv} already exists. Overwrite? (y/n)")
         if user_input.lower() != 'y':
@@ -69,3 +33,55 @@ def process_csv_file(input_csv: str, output_csv: str):
     df.to_csv(output_csv, index=False)
     print(f"Successfully processed {len(df)} rows. Saved to: {output_csv}")
 
+
+def process_csv(csv_path: str, max_counter:int):
+    """
+    Reads OMR .csv, parses LMX to piano rolls and stacks instruments by section.
+    Returns a dictionary mapping section IDs to (C,88,T) tensors.
+
+    max_counter:int
+            For testing purposes. Limits the number of section id's to parse from the .csv.
+    """
+    
+    df = pd.read_csv(csv_path)
+
+    def extract_id_and_instrument(path):
+        filename = os.path.basename(path).replace(".png", "")
+        parts = filename.rsplit(":", 1) # split the final ":" for the instrument part
+        return parts[0], int(parts[1])
+    
+    df[['group_id', 'instr_idx']] = df['Image Path'].apply(
+        lambda x: pd.Series(extract_id_and_instrument(x))
+    )
+
+    # group by group_id and process LMX
+    results = {}
+    counter = 0
+    for group_id, group_df in df.groupby('group_id'):
+        group_df = group_df.sort_values('instr_idx')
+
+        rolls = []
+        for _, row in group_df.iterrows():
+            pending_notes, total_ticks = parse_lmx(row['LMX'], row['Probabilities'])
+            roll = bake_piano_roll(pending_notes, total_ticks)
+            rolls.append(roll)
+            
+        # pad to maximum length before stacking
+        max_len = max(r.shape[1] for r in rolls)
+        padded_rolls = []
+        for r in rolls:
+            if r.shape[1] < max_len:
+                pad_amount = max_len - r.shape[1]
+                # Pad only the end of the last dimension (time)
+                r = F.pad(r, (0, pad_amount, 0, 0)) 
+            padded_rolls.append(r)
+            
+        # stack along the channel dimension -> (C, 88, T)
+        stacked_tensor = torch.stack(padded_rolls, dim=0)
+        results[group_id] = stacked_tensor
+        
+        counter += 1
+        if counter >= max_counter:
+            break
+        
+    return results

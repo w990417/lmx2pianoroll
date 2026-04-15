@@ -1,10 +1,8 @@
 import re
 import numpy as np
-from lmx2pianoroll.io_utils import process_log_probs
 from lmx2pianoroll.types import Note
-from lmx2pianoroll.utils import is_pitch, is_tuplet, is_voice, is_duration, is_modifier, is_structure, is_rest, get_midi_index
+from lmx2pianoroll.utils import is_pitch, is_tuplet, is_voice, is_duration, is_modifier, is_structure, is_rest, get_midi_index, process_log_probs
 from lmx2pianoroll.constants import DURATION_MAP
-
 
 
 def parse_lmx(lmx_str:str, log_probs:str, resolution:int=48) -> tuple[list[Note], int]:

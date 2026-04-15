@@ -1,3 +1,4 @@
+import json
 import torch
 import numpy as np
 import matplotlib.pyplot as plt
@@ -34,6 +35,47 @@ def is_modifier(token:str) -> bool:
 
 def is_structure(token:str) -> bool:
     return token in STRUCTURE_TOKENS
+
+
+def process_log_probs(raw_log_probs_str:str) -> list[float]:
+    """Convert log probability values from string to a list. Also strips the [[double bracket]] into a [single bracket]."""
+    
+    raw_log_probs = json.loads(raw_log_probs_str.strip('"'))
+    log_probs = raw_log_probs[0] if isinstance(raw_log_probs[0], list) else raw_log_probs
+    
+    return log_probs
+
+
+def clean_lmx(lmx_str:str, log_probs_str:str) -> tuple[str, str]:
+    """Zip LMX tokens and log_probabilities and only keep the wanted token-confidence pair.
+    If the number of log probabilities are greater than the number of LMX tokens, drop the last log probability
+    """
+
+    lmx_tokens:list[str] = lmx_str.split()
+    log_probs_list:list[float] = process_log_probs(log_probs_str)
+
+    # drop the last log_probs (match lmx tokens and log_probs lengths)
+    if len(lmx_tokens) + 1 == len(log_probs_list):
+        log_probs_list = log_probs_list[:-1]
+    elif len(lmx_tokens) == len(log_probs_list):
+        pass
+    else:
+        raise ValueError(f"Unexpected lengths of lmx_tokens and log_probs. Expected log_probs to be +1 of lmx tokens. {len(lmx_tokens)} and {len(log_probs_list)}")
+    assert len(lmx_tokens) == len(log_probs_list), f"{len(lmx_tokens)} != {len(log_probs_list)}"
+
+    # append whitelist tokens-probs
+    clean_tokens = []
+    clean_probs = []
+
+    for token, prob in zip(lmx_tokens, log_probs_list):
+        #if in whitelist
+        if is_pitch(token) or is_tuplet(token) or is_voice(token) or is_duration(token) or is_modifier(token) or is_structure(token) or is_rest(token):
+            clean_tokens.append(token)
+            clean_probs.append(prob)
+            
+    assert len(clean_tokens) == len(clean_probs), f"len(clean_tokens) ({len(clean_tokens)}) != len(clean_probs) ({len(clean_probs)})"
+    
+    return " ".join(clean_tokens), str(clean_probs)
 
 
 def get_midi_index(pitch_str:str, offset:int=0, shift:bool=True, check_range:bool=True)->int:

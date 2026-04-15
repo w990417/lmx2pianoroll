@@ -1,6 +1,6 @@
 import argparse
 
-from lmx2pianoroll.io_utils import process_csv_file
+from lmx2pianoroll.io_utils import clean_csv
 
 def main():
     parser = argparse.ArgumentParser(
@@ -21,7 +21,7 @@ def main():
 
     if args.mode == "clean":
         print(f"Starting CSV cleanup: {args.in_path} -> {args.out_path}")
-        process_csv_file(args.in_path, args.out_path)
+        clean_csv(args.in_path, args.out_path)
         print("Cleanup complete.")
 
     elif args.mode == "convert":

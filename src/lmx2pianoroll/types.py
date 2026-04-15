@@ -1,5 +1,6 @@
 from dataclasses import dataclass, fields
 
+
 @dataclass
 class Note:
     pitch_token: str
