@@ -34,7 +34,7 @@ def clean_csv(input_csv: str, output_csv: str):
     print(f"Successfully processed {len(df)} rows. Saved to: {output_csv}")
 
 
-def process_csv(csv_path: str, max_counter:int) -> dict[str, torch.Tensor]:
+def process_csv(csv_path: str, max_counter:int|None=None) -> dict[str, torch.Tensor]:
     """
     Reads OMR .csv, parses LMX to piano rolls and stacks instruments by section.
     Returns a dictionary mapping section IDs to (C,88,T) tensors.
@@ -81,7 +81,7 @@ def process_csv(csv_path: str, max_counter:int) -> dict[str, torch.Tensor]:
         results[group_id] = stacked_tensor
         
         counter += 1
-        if counter >= max_counter:
+        if max_counter is not None and counter >= max_counter:
             break
         
     return results
