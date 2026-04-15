@@ -152,3 +152,23 @@ def _plot_single_channel(data:np.ndarray, instrument_idx:int, show_full_height:b
     else:
         plt.title(f"Average confidence = {average_confidence:.4f}")
     plt.show()
+
+
+def merge_violin_channels(stacked_tensor: torch.Tensor) -> torch.Tensor:
+    """
+    Merges violin channels (0 and 1) into a single channel.
+    Conflicts (same time, same pitche) are resolved by keeping all active pitches
+    but assigning them the maximum confidence present at that tick.
+    """
+    
+    violin_1 = stacked_tensor[0]
+    violin_2 = stacked_tensor[1]
+    viola_cello = stacked_tensor[2:]
+
+    merged_violins = torch.maximum(violin_1, violin_2).unsqueeze(0)
+    merged_tensor = torch.cat([merged_violins, viola_cello], dim=0)
+
+    assert merged_tensor.shape[0] == 3, "[DEBUG] unexpected tensor shape after merging violin channels"
+    
+    return merged_tensor
+
