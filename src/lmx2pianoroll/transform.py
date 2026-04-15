@@ -24,8 +24,14 @@ def bake_piano_roll(pending_notes: list[Note], total_ticks:int, max_midi:int=88,
         start_tick = note.start_tick
         end_tick = note.start_tick + note.duration
         if show_confidence:
+            # average_confidence = sum(note.confidence) / len(note.confidence)
+            # piano_roll[note.midi_pitch, start_tick:end_tick] = average_confidence
             average_confidence = sum(note.confidence) / len(note.confidence)
-            piano_roll[note.midi_pitch, start_tick:end_tick] = average_confidence
+            
+            # if multi-voice conflict (same tick, same pitch) -> keep higher confidence
+            current_slice = piano_roll[note.midi_pitch, start_tick:end_tick]
+            new_confidence_slice = torch.full_like(current_slice, average_confidence)
+            piano_roll[note.midi_pitch, start_tick:end_tick] = torch.maximum(current_slice, new_confidence_slice)
         else:
             piano_roll[note.midi_pitch, start_tick:end_tick] = 1.0
 
