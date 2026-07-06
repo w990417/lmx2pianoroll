@@ -15,6 +15,8 @@ def parse_lmx(lmx_str:str, log_probs:str, resolution:int=48) -> tuple[list[Note]
     lmx_tokens = lmx_str.split()
     list_log_probs:list[float] = process_log_probs(log_probs)
     list_confidence = np.exp(list_log_probs)
+    if (len(lmx_tokens) + 1) == len(list_confidence):
+        list_confidence = list_confidence[:-1]
     assert len(lmx_tokens) == len(list_confidence), f"len(lmx_tokens) ({len(lmx_tokens)}) != len(list_confidence) ({len(list_confidence)})"
 
     # state variables (memories)
@@ -149,7 +151,12 @@ def parse_lmx(lmx_str:str, log_probs:str, resolution:int=48) -> tuple[list[Note]
                 measure_accidentals[curr_note.pitch_token] = -1
             
             if token == 'natural':
-                curr_note.midi_pitch = get_midi_index(curr_note.pitch_token, offset=0)
+                # debugging rest interacting with natural
+                if curr_note.pitch_token == 'rest':
+                    curr_note.midi_pitch = 0
+                else:
+                    curr_note.midi_pitch = get_midi_index(curr_note.pitch_token, offset=0)
+                
                 measure_accidentals.pop(curr_note.pitch_token, None) # reset accidental memory                
             
             if token == 'double-sharp':

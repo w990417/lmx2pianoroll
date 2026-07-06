@@ -93,7 +93,7 @@ def get_midi_index(pitch_str:str, offset:int=0, shift:bool=True, check_range:boo
     note_name_map = {'C':0, 'D':2, 'E':4, 'F':5, 'G':7, 'A':9, 'B':11}
     pitch_regex = PITCH_PATTERN.match(pitch_str)
     if not pitch_regex:
-        raise ValueError("pitch token is not recognised.")
+        raise ValueError(f"pitch token is not recognised.")
 
     pitch_name, octave = pitch_regex.groups()
     midi_pitch = note_name_map[pitch_name] + ((int(octave) + 1) * 12) # C1 -> 24
